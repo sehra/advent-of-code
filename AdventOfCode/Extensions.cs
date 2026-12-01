@@ -255,6 +255,15 @@ public static class Extensions
 		return source.Aggregate((acc, value) => acc * value);
 	}
 
+	public static U Multiply<T, U>(this IEnumerable<T> source, Func<T, U> selector)
+		where U : IMultiplyOperators<U, U, U>, IMultiplicativeIdentity<U, U>
+	{
+		ArgumentNullException.ThrowIfNull(source);
+		ArgumentNullException.ThrowIfNull(selector);
+
+		return source.Aggregate(U.MultiplicativeIdentity, (acc, value) => acc * selector(value));
+	}
+
 	public static string ToString<T>(this IEnumerable<T> source, Action<StringBuilder, T> action)
 	{
 		ArgumentNullException.ThrowIfNull(source);
