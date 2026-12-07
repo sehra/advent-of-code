@@ -4,11 +4,33 @@ namespace AdventOfCode.Year2026;
 
 public partial class Day7(string[] input)
 {
-	public string Part1() => Solve("SHOVEL");
+	public string Part1()
+	{
+		var clues = new Dictionary<string, Clue>();
 
-	public string Part2() => Solve("X");
+		foreach (var clue in Parse())
+		{
+			clues.TryAdd(clue switch
+			{
+				Loc(var a, _, _) => a,
+				Ref(var a, _, _, _) => a,
+				Mid(var a, _, _) => a,
+			}, clue);
+		}
 
-	private string Solve(string name)
+		Vec2<int> Resolve(string name) => clues[name] switch
+		{
+			Loc(_, var x, var y) => (x, y),
+			Ref(_, var x, var y, var b) => Resolve(b) + (x, y),
+			Mid(_, var b, var c) => (Resolve(b) + Resolve(c)) / 2,
+		};
+
+		var (x, y) = Resolve("SHOVEL");
+
+		return $"{x},{y}";
+	}
+
+	public string Part2()
 	{
 		using var c = new Context();
 		var s = c.MkSolver();
@@ -44,7 +66,7 @@ public partial class Day7(string[] input)
 		}
 
 		var model = s.Model;
-		var (x, y) = Pos(name);
+		var (x, y) = Pos("X");
 
 		return $"{model.Eval(x)},{model.Eval(y)}";
 
