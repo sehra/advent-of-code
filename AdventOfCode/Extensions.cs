@@ -28,13 +28,13 @@ public static class Extensions
 		yield return list;
 	}
 
-	public static IEnumerable<IEnumerable<T>> Permutations<T>(this IEnumerable<T> source)
+	public static IEnumerable<T[]> Permutations<T>(this IEnumerable<T> source)
 	{
 		ArgumentNullException.ThrowIfNull(source);
 
 		return PermutationsImpl(source);
 
-		static IEnumerable<IEnumerable<T>> PermutationsImpl(IEnumerable<T> source)
+		static IEnumerable<T[]> PermutationsImpl(IEnumerable<T> source)
 		{
 			T[] items = [.. source];
 
@@ -52,7 +52,7 @@ public static class Extensions
 
 			do
 			{
-				yield return items.AsSpan().ToArray();
+				yield return [..items];
 			}
 			while (NextPermutation(items, indices));
 		}
@@ -275,14 +275,14 @@ public static class Extensions
 			sb => sb.ToString());
 	}
 
-	public static IEnumerable<IEnumerable<T>> Combinations<T>(this IEnumerable<T> source, int count)
+	public static IEnumerable<T[]> Combinations<T>(this IEnumerable<T> source, int count)
 	{
 		ArgumentNullException.ThrowIfNull(source);
 		ArgumentOutOfRangeException.ThrowIfNegative(count);
 
 		return CombinationsImpl(source, count);
 
-		static IEnumerable<IEnumerable<T>> CombinationsImpl(IEnumerable<T> source, int count)
+		static IEnumerable<T[]> CombinationsImpl(IEnumerable<T> source, int count)
 		{
 			if (count == 0)
 			{
@@ -307,7 +307,7 @@ public static class Extensions
 
 			do
 			{
-				yield return combination.AsSpan().ToArray();
+				yield return [..combination];
 			}
 			while (NextCombination(items, indices, combination));
 		}
