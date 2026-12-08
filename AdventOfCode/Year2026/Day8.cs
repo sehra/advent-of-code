@@ -9,9 +9,9 @@ public class Day8(string[] input)
 	private string Solve(long offset)
 	{
 		var (seed, start, length) = Parse();
-		var password = new char[length];
+		Span<char> password = stackalloc char[length];
 
-		for (int i = 0; i < length; i++)
+		for (int i = 0; i < password.Length; i++)
 		{
 			password[i] = Get(start + offset - 1 + i);
 		}
@@ -27,7 +27,7 @@ public class Day8(string[] input)
 				long lo = 1;
 				long hi = 1;
 
-				while (len + hi * (hi + 1) / 2 <= index)
+				while (len + Tri(hi) <= index)
 				{
 					hi *= 2;
 				}
@@ -35,18 +35,20 @@ public class Day8(string[] input)
 				while (lo < hi)
 				{
 					var mid = lo + (hi - lo) / 2;
-					(lo, hi) = len + mid * (mid + 1) / 2 > index
+					(lo, hi) = len + Tri(mid) > index
 						? (lo, mid)
 						: (mid + 1, hi);
 				}
 
 				var n = lo;
-				var k = index - len - (n - 1) * n / 2;
+				var k = index - len - Tri(n - 1);
 
 				index = 2 * n - 2 - k;
 			}
 
 			return seed[(int)index];
+
+			static long Tri(long num) => num * (num + 1) / 2;
 		}
 	}
 
