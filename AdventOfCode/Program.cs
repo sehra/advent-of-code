@@ -33,30 +33,39 @@ public static class Program
 	private static void Handler(TextWriter console, int year, int day, bool stdin, FileInfo file, bool bench)
 	{
 		console.WriteLine($"Advent of Code: Year {year}, Day {day}");
-		var type = Type.GetType($"AdventOfCode.Year{year}.Day{day}");
 
-		if (type is null)
+		if (!bench)
 		{
-			console.WriteLine("Missing puzzle class.");
-			return;
+			var type = Type.GetType($"AdventOfCode.Year{year}.Day{day}");
+
+			if (type is null)
+			{
+				console.WriteLine("Missing puzzle class.");
+				return;
+			}
+
+
+			var trim = !Attribute.IsDefined(type, typeof(SkipInputTrimAttribute));
+			var input = stdin
+				? MaybeTrim(Console.In.ReadToEnd(), trim)
+				: file is not null
+					? MaybeTrim(File.ReadAllText(file.FullName), trim)
+					: GetEmbeddedInput(year, day, trim);
+
+			if (input is null)
+			{
+				console.WriteLine("Missing puzzle input.");
+				return;
+			}
+
+			foreach (var method in type.GetMethods().Where(m => m.Name.StartsWith("Part")).OrderBy(m => m.Name))
+			{
+				Execute(console, method, input);
+			}
 		}
-
-		var trim = !Attribute.IsDefined(type, typeof(SkipInputTrimAttribute));
-		var input = stdin
-			? MaybeTrim(Console.In.ReadToEnd(), trim)
-			: file is not null
-				? MaybeTrim(File.ReadAllText(file.FullName), trim)
-				: GetEmbeddedInput(year, day, trim);
-
-		if (input is null)
+		else
 		{
-			console.WriteLine("Missing puzzle input.");
-			return;
-		}
-
-		if (bench)
-		{
-			type = Type.GetType($"AdventOfCode.Bench.Year{year}.Day{day}");
+			var type = Type.GetType($"AdventOfCode.Bench.Year{year}.Day{day}");
 
 			if (type is null)
 			{
@@ -65,10 +74,6 @@ public static class Program
 			}
 
 			BenchmarkRunner.Run(type);
-		}
-		else foreach (var method in type.GetMethods().Where(m => m.Name.StartsWith("Part")).OrderBy(m => m.Name))
-		{
-			Execute(console, method, input);
 		}
 	}
 
@@ -144,4 +149,10 @@ public static class Program
 [AttributeUsage(AttributeTargets.Class)]
 public class SkipInputTrimAttribute : Attribute
 {
+}
+
+[AttributeUsage(AttributeTargets.Class)]
+public class NameAttribute(string name) : Attribute
+{
+	public string Name { get; } = name;
 }
