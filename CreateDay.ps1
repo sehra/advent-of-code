@@ -53,28 +53,6 @@ public class Day${Day}Tests
 }
 "@
 
-WriteFile -File "AdventOfCode.Bench\Year${Year}\Day${day}Bench.cs" -Text @"
-namespace AdventOfCode.Year${Year};
-
-[MemoryDiagnoser]
-public class Day${Day}Bench
-{
-	private string _input;
-
-	[GlobalSetup]
-	public void Setup()
-	{
-		_input = Program.GetEmbeddedInput(${Year}, ${Day});
-	}
-
-	[Benchmark]
-	public int Part1() => new Day${Day}(_input).Part1();
-
-	[Benchmark]
-	public int Part2() => new Day${Day}(_input).Part2();
-}
-"@;
-
 $InputFile = $PSScriptRoot | Join-Path -ChildPath "AdventOfCode\Year${Year}\Inputs\Day${Day}.txt"
 New-Item ($InputFile | Split-Path -Parent) -ItemType Directory -Force
 

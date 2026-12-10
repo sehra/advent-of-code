@@ -1,5 +1,6 @@
 ﻿using System.CommandLine;
 using System.Reflection;
+using BenchmarkDotNet.Running;
 using TextCopy;
 
 namespace AdventOfCode;
@@ -14,12 +15,14 @@ public static class Program
 			new Option<int>("--day", "-d") { Description = "Day to run", DefaultValueFactory = _ => DateTime.Now.Day },
 			new Option<FileInfo>("--file", "-f") { Description = "Input file" }.AcceptExistingOnly(),
 			new Option<bool>("--stdin") { Description = "Read input from standard input" },
+			new Option<bool>("--bench") { Description = "Run benchmark (use Release configuration)" },
 		};
 		command.SetAction(result =>
 		{
 			Handler(result.InvocationConfiguration.Output,
 				result.GetValue<int>("--year"), result.GetValue<int>("--day"),
-				result.GetValue<bool>("--stdin"), result.GetValue<FileInfo>("--file"));
+				result.GetValue<bool>("--stdin"), result.GetValue<FileInfo>("--file"),
+				result.GetValue<bool>("--bench"));
 
 			return 0;
 		});
@@ -27,7 +30,7 @@ public static class Program
 		return command.Parse(args).Invoke();
 	}
 
-	private static void Handler(TextWriter console, int year, int day, bool stdin, FileInfo file)
+	private static void Handler(TextWriter console, int year, int day, bool stdin, FileInfo file, bool bench)
 	{
 		console.WriteLine($"Advent of Code: Year {year}, Day {day}");
 		var type = Type.GetType($"AdventOfCode.Year{year}.Day{day}");
@@ -51,7 +54,19 @@ public static class Program
 			return;
 		}
 
-		foreach (var method in type.GetMethods().Where(m => m.Name.StartsWith("Part")).OrderBy(m => m.Name))
+		if (bench)
+		{
+			type = Type.GetType($"AdventOfCode.Bench.Year{year}.Day{day}");
+
+			if (type is null)
+			{
+				console.WriteLine("Missing benchmark class.");
+				return;
+			}
+
+			BenchmarkRunner.Run(type);
+		}
+		else foreach (var method in type.GetMethods().Where(m => m.Name.StartsWith("Part")).OrderBy(m => m.Name))
 		{
 			Execute(console, method, input);
 		}
@@ -62,22 +77,7 @@ public static class Program
 		console.WriteLine($"-- {method.Name.Insert(4, " ")} --");
 
 		var type = method.DeclaringType;
-		object[] args = [input];
-
-		if (type.GetConstructor([typeof(string[])]) is not null)
-		{
-			args = [input.ToLines()];
-		}
-		else if (type.GetConstructor([typeof(int[])]) is not null)
-		{
-			args = [input.ToLines().ToInt32()];
-		}
-		else if (type.GetConstructor([typeof(long[])]) is not null)
-		{
-			args = [input.ToLines().ToInt64()];
-		}
-
-		var instance = Activator.CreateInstance(type, args);
+		var instance = Activator.CreateInstance(type, GetConstructorArgs(type, input));
 		var parameters = method.GetParameters().Select(p => p.RawDefaultValue).ToArray();
 
 		try
@@ -101,6 +101,26 @@ public static class Program
 		{
 			console.WriteLine(ex.InnerException.Message);
 		}
+	}
+
+	public static object[] GetConstructorArgs(Type type, string input)
+	{
+		object[] args = [input];
+
+		if (type.GetConstructor([typeof(string[])]) is not null)
+		{
+			args = [input.ToLines()];
+		}
+		else if (type.GetConstructor([typeof(int[])]) is not null)
+		{
+			args = [input.ToLines().ToInt32()];
+		}
+		else if (type.GetConstructor([typeof(long[])]) is not null)
+		{
+			args = [input.ToLines().ToInt64()];
+		}
+
+		return args;
 	}
 
 	public static string GetEmbeddedInput(int year, int day, bool trim = true)
