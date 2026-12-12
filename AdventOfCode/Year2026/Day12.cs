@@ -2,246 +2,186 @@ namespace AdventOfCode.Year2026;
 
 using Vec = Vec2<int>;
 
-[SkipInputTrim]
-public class Day12(string input)
+public class Day12(string[] input)
 {
-	private static readonly Vec[] _dirs = [(0, -1), (1, 0), (0, 1), (-1, 0)];
-
 	public long Part1(int depth = 8)
 	{
 		var rooms = Parse();
-		var rsize = rooms['T'].Rec.Count;
-		var msize = rooms['T'].Mun.Count;
-		var dists = new Dictionary<char, long[,]>();
-		Vec[] doors = [(msize / 2, 0), (msize - 1, msize / 2), (msize / 2, msize - 1), (0, msize / 2)];
+		var doors = rooms.ToDictionary(kv => kv.Key, kv => Doors(kv.Value.Mun));
+		var curr = new Dictionary<char, Dictionary<(Vec, Vec), long>>();
 
-		foreach (var room in rooms.Values)
+		Vec[] dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+		int[] dinv = [1, 0, 3, 2];
+
+		foreach (var (name, room) in rooms)
 		{
-			var lookup = new long[4, 4];
-			lookup.Fill(long.MaxValue);
-
-			for (int a = 0; a < 4; a++)
-			{
-				for (int b = 0; b < 4; b++)
-				{
-					if (room.Dists.TryGetValue((doors[a], doors[b]), out int dist))
-					{
-						lookup[a, b] = dist;
-					}
-				}
-			}
-
-			dists.Add(room.Name, lookup);
+			curr[name] = DoorDist(room);
 		}
 
 		for (int level = 0; level <= depth; level++)
 		{
-			var next = new Dictionary<char, long[,]>();
+			var next = new Dictionary<char, Dictionary<(Vec, Vec), long>>();
 
-			foreach (var room in rooms.Values)
+			foreach (var (name, room) in rooms)
 			{
-				var graph = Graph(room, dists, rsize);
-				var lookup = new long[4, 4];
-				lookup.Fill(long.MaxValue);
+				var dists = new Dictionary<(Vec, Vec), long>();
+				var cells = Doors(room.Rec);
 
-				for (int a = 0; a < 4; a++)
+				for (int src = 0; src < dirs.Length; src++)
 				{
-					var bests = Dijkstra(graph, Door(rsize, a));
+					var init = new State(name, cells[src], src);
+					var seen = new Dictionary<State, long> { [init] = 0 };
+					var work = new PriorityQueue<State, long>();
+					work.Enqueue(init, 0);
 
-					for (int b = 0; b < 4; b++)
+					while (work.TryDequeue(out var state, out var dist))
 					{
-						lookup[a, b] = bests[Door(rsize, b)];
-					}
-				}
-
-				next.Add(room.Name, lookup);
-			}
-
-			dists = next;
-		}
-
-		return dists['T'][3, 1];
-	}
-
-	public static string Part2() => "get 23 stars";
-
-	private static int Door(int size, int dir)
-	{
-		int mid = size / 2;
-
-		return dir + 4 * (dir switch
-		{
-			0 => mid,
-			1 => mid * size + size - 1,
-			2 => (size - 1) * size + mid,
-			3 => mid * size,
-			_ => throw new Exception("dir?"),
-		});
-	}
-
-	private static List<(int, long)>[] Graph(Room room, Dictionary<char, long[,]> dists, int size)
-	{
-		var graph = new List<(int, long)>[size * size * 4];
-
-		for (int i = 0; i < graph.Length; i++)
-		{
-			graph[i] = [];
-		}
-
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				var dist = dists[room.Rec[y][x]];
-				int cell = (y * size + x) * 4;
-
-				for (int a = 0; a < 4; a++)
-				{
-					for (int b = 0; b < 4; b++)
-					{
-						if (b != a && dist[a, b] != long.MaxValue)
-						{
-							graph[cell + a].Add((cell + b, dist[a, b]));
-						}
-					}
-
-					int nx = x + _dirs[a].X;
-					int ny = y + _dirs[a].Y;
-
-					if (nx >= 0 && nx < size && ny >= 0 && ny < size)
-					{
-						graph[cell + a].Add((((ny * size + nx) * 4) + (a + 2) % 4, 1));
-					}
-				}
-			}
-		}
-
-		return graph;
-	}
-
-	private static long[] Dijkstra(List<(int, long)>[] graph, int start)
-	{
-		var bests = new long[graph.Length];
-		bests.AsSpan().Fill(long.MaxValue);
-		bests[start] = 0;
-		var work = new PriorityQueue<int, long>();
-		work.Enqueue(start, 0);
-
-		while (work.TryDequeue(out var curr, out var dist))
-		{
-			if (dist != bests[curr])
-			{
-				continue;
-			}
-
-			foreach (var (next, weight) in graph[curr])
-			{
-				var cost = dist + weight;
-
-				if (cost < bests[next])
-				{
-					bests[next] = cost;
-					work.Enqueue(next, cost);
-				}
-			}
-		}
-
-		return bests;
-	}
-
-	private class Room(char name)
-	{
-		public char Name { get; } = name;
-		public List<string> Mun { get; } = [];
-		public List<string> Rec { get; } = [];
-		public Dictionary<(Vec A, Vec B), int> Dists { get; } = [];
-
-		public void Init()
-		{
-			var doors = new HashSet<Vec>();
-
-			for (int y = 0; y < Mun.Count; y++)
-			{
-				for (int x = 0; x < Mun[y].Length; x++)
-				{
-					if (Mun[y][x] is '.' && (y == 0 || y == Mun.Count - 1 || x == 0 || x == Mun[y].Length - 1))
-					{
-						doors.Add((x, y));
-					}
-				}
-			}
-
-			foreach (var start in doors)
-			{
-				var seen = new HashSet<Vec>() { start };
-				var work = new Queue<(Vec Pos, int Dist)>();
-				work.Enqueue((start, 0));
-
-				while (work.TryDequeue(out var curr))
-				{
-					if (doors.Contains(curr.Pos))
-					{
-						Dists[(start, curr.Pos)] = curr.Dist;
-					}
-
-					foreach (var d in _dirs)
-					{
-						var next = curr.Pos + d;
-
-						if (next.Y < 0 || next.Y >= Mun.Count || next.X < 0 || next.X >= Mun[next.Y].Length
-							|| Mun[next.Y][next.X] is not '.' || !seen.Add(next))
+						if (dist != seen[state])
 						{
 							continue;
 						}
 
-						work.Enqueue((next, curr.Dist + 1));
+						if (state.Pos == cells[state.Door] && state.Door != src)
+						{
+							dists[(doors[name][src], doors[name][state.Door])] = dist;
+						}
+
+						var rname = room.Rec[state.Pos];
+						var rdoors = doors[rname];
+
+						for (int dst = 0; dst < dirs.Length; dst++)
+						{
+							if (curr[rname].TryGetValue((rdoors[state.Door], rdoors[dst]), out var cost))
+							{
+								Enqueue(new(state.Room, state.Pos, dst), dist + cost);
+							}
+						}
+
+						var nbor = state.Pos + dirs[state.Door];
+
+						if (room.Rec.ContainsKey(nbor))
+						{
+							Enqueue(new(state.Room, nbor, dinv[state.Door]), dist + 1);
+						}
+
+						void Enqueue(State state, long cost)
+						{
+							if (!seen.TryGetValue(state, out var prev) || cost < prev)
+							{
+								seen[state] = cost;
+								work.Enqueue(state, cost);
+							}
+						}
+					}
+				}
+
+				next[name] = dists;
+			}
+
+			curr = next;
+		}
+
+		return curr['T'][(doors['T'][0], doors['T'][1])];
+
+		static Vec[] Doors(Dictionary<Vec, char> grid)
+		{
+			var xmax = grid.Max(kv => kv.Key.X);
+			var ymax = grid.Max(kv => kv.Key.Y);
+
+			return [(0, ymax / 2), (xmax, ymax / 2), (xmax / 2, 0), (xmax / 2, ymax)];
+		}
+
+		static Dictionary<(Vec, Vec), long> DoorDist(Room room)
+		{
+			var doors = Doors(room.Mun);
+
+			var dists = new Dictionary<(Vec, Vec), long>();
+
+			foreach (var door in doors)
+			{
+				var seen = new HashSet<Vec>() { door };
+				var work = new PriorityQueue<Vec, int>();
+				work.Enqueue(door, 0);
+
+				while (work.TryDequeue(out var curr, out var dist))
+				{
+					if (doors.Contains(curr) && curr != door)
+					{
+						dists[(door, curr)] = dist;
+					}
+
+					foreach (var next in Ortho(curr))
+					{
+						if (room.Mun.TryGetValue(next, out var c) && c is '.' && seen.Add(next))
+						{
+							work.Enqueue(next, dist + 1);
+						}
 					}
 				}
 			}
+
+			return dists;
+
+			static IEnumerable<Vec> Ortho(Vec v)
+			{
+				yield return v + (-1, 0);
+				yield return v + (+1, 0);
+				yield return v + (0, -1);
+				yield return v + (0, +1);
+			}
 		}
+	}
+
+	private readonly record struct State(char Room, Vec Pos, int Door);
+
+	private sealed class Room(char name)
+	{
+		public char Name { get; } = name;
+		public Dictionary<Vec, char> Mun { get; } = [];
+		public Dictionary<Vec, char> Rec { get; } = [];
 	}
 
 	private Dictionary<char, Room> Parse()
 	{
 		var rooms = new Dictionary<char, Room>();
-		var state = ParseState.Name;
 		char name = default;
+		var my = 0;
+		var ry = 0;
 
-		foreach (var line in input.ToLines(StringSplitOptions.TrimEntries))
+		foreach (var line in input)
 		{
-			switch (state)
+			if (line.Length == 0)
 			{
-				case ParseState.Name when (line.Length == 0):
-					break;
-				case ParseState.Name:
-					name = line[line.IndexOf('"') + 1];
-					rooms.Add(name, new(name));
-					state = ParseState.Rec;
-					break;
-				case ParseState.Rec when (line.Length > 0):
-					rooms[name].Rec.Add(line);
-					break;
-				case ParseState.Rec when (rooms[name].Rec.Count > 0):
-					state = ParseState.Mun;
-					break;
-				case ParseState.Rec:
-					break;
-				case ParseState.Mun when (line.Length > 0):
-					rooms[name].Mun.Add(line);
-					break;
-				case ParseState.Mun:
-					state = ParseState.Name;
-					break;
+				continue;
 			}
-		}
 
-		foreach (var room in rooms.Values)
-		{
-			room.Init();
+			if (line.StartsWith("Room "))
+			{
+				name = line[line.IndexOf('"') + 1];
+				rooms[name] = new Room(name);
+				my = 0;
+				ry = 0;
+			}
+			else if (line[0] is '#' or '.')
+			{
+				for (int x = 0; x < line.Length; x++)
+				{
+					rooms[name].Mun.Add((x, my), line[x]);
+				}
+
+				my++;
+			}
+			else
+			{
+				for (int x = 0; x < line.Length; x++)
+				{
+					rooms[name].Rec.Add((x, ry), line[x]);
+				}
+
+				ry++;
+			}
 		}
 
 		return rooms;
 	}
-
-	private enum ParseState { Name, Rec, Mun };
 }

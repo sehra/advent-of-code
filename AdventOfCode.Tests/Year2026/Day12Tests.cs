@@ -70,6 +70,6 @@ public class Day12Tests
 	[DataRow(19472200, Input, 8)]
 	public void Part1(int expected, string input, int depth)
 	{
-		Assert.AreEqual(expected, new Day12(input).Part1(depth));
+		Assert.AreEqual(expected, new Day12(input.ToLines()).Part1(depth));
 	}
 }
